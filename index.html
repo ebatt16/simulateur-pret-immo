@@ -1,0 +1,1864 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simulateur de crédit immobilier</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Manrope:wght@400;500;600;700&family=Inter+Tight:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+  :root {
+    --bg: #f4f1ea;
+    --bg-card: #ffffff;
+    --bg-soft: #ebe6dc;
+    --bg-warm: #f8f5ee;
+    --ink: #1c1b18;
+    --ink-soft: #56524a;
+    --ink-mute: #8a8579;
+    --line: #d9d4c8;
+    --line-soft: #e8e3d7;
+    --accent: #2d4a3e;
+    --accent-soft: #e3ebe6;
+    --accent-deep: #1a2e26;
+    --gold: #a87f3a;
+    --gold-soft: #f0e6d2;
+    --rust: #8b3a1f;
+    --serif: 'Instrument Serif', Georgia, serif;
+    --sans: 'Inter Tight', -apple-system, BlinkMacSystemFont, sans-serif;
+    --num: 'Manrope', -apple-system, BlinkMacSystemFont, sans-serif;
+    --radius: 4px;
+    --radius-lg: 8px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: var(--sans);
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.55;
+    padding: 3rem 1.5rem;
+    -webkit-font-smoothing: antialiased;
+    font-feature-settings: 'ss01', 'cv11';
+  }
+
+  /* Subtle paper texture */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    background-image:
+      radial-gradient(circle at 20% 30%, rgba(168,127,58,0.04) 0%, transparent 50%),
+      radial-gradient(circle at 80% 70%, rgba(45,74,62,0.03) 0%, transparent 50%);
+  }
+
+  .container {
+    max-width: 920px;
+    margin: 0 auto;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* Header */
+  .header {
+    text-align: center;
+    margin-bottom: 3rem;
+    padding-bottom: 2rem;
+    border-bottom: 1px solid var(--line);
+    position: relative;
+  }
+  .eyebrow {
+    font-family: var(--sans);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--gold);
+    margin-bottom: 1rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .eyebrow::before, .eyebrow::after {
+    content: '';
+    width: 24px;
+    height: 1px;
+    background: var(--gold);
+    opacity: 0.5;
+  }
+  h1 {
+    font-family: var(--serif);
+    font-weight: 400;
+    font-size: clamp(36px, 5.5vw, 52px);
+    letter-spacing: -0.01em;
+    line-height: 1;
+    margin-bottom: 0.75rem;
+  }
+  h1 em {
+    font-style: italic;
+    font-weight: 300;
+    color: var(--accent);
+  }
+  .lede {
+    font-family: var(--serif);
+    font-style: italic;
+    font-weight: 300;
+    font-size: 17px;
+    color: var(--ink-soft);
+    max-width: 520px;
+    margin: 0 auto;
+  }
+
+  /* Card principal */
+  .card {
+    background: var(--bg-card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    padding: 2.5rem;
+    margin-bottom: 1.5rem;
+    box-shadow:
+      0 1px 0 rgba(255,255,255,0.5) inset,
+      0 1px 3px rgba(28,27,24,0.04),
+      0 8px 32px -8px rgba(28,27,24,0.08);
+  }
+
+  /* Tabs */
+  .tabs {
+    display: flex;
+    gap: 0;
+    margin-bottom: 2.5rem;
+    border-bottom: 1px solid var(--line);
+    position: relative;
+  }
+  .tab {
+    flex: 1;
+    border: none;
+    background: transparent;
+    padding: 14px 20px;
+    cursor: pointer;
+    font-family: var(--sans);
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--ink-mute);
+    position: relative;
+    transition: color 0.2s;
+    letter-spacing: -0.01em;
+  }
+  .tab:hover { color: var(--ink-soft); }
+  .tab.active { color: var(--ink); }
+  .tab.active::after {
+    content: '';
+    position: absolute;
+    bottom: -1px;
+    left: 0; right: 0;
+    height: 2px;
+    background: var(--accent);
+  }
+  .tab-label {
+    font-family: var(--serif);
+    font-style: italic;
+    font-weight: 400;
+    font-size: 16px;
+    margin-right: 6px;
+  }
+
+  /* Section heading */
+  .section-heading {
+    font-family: var(--serif);
+    font-weight: 400;
+    font-style: italic;
+    font-size: 14px;
+    color: var(--ink-mute);
+    margin-bottom: 1.25rem;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .section-heading::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--line-soft);
+  }
+
+  /* Form grid */
+  .grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.5rem 1.75rem;
+    margin-bottom: 2rem;
+  }
+  .field { display: flex; flex-direction: column; }
+  .field.full { grid-column: span 2; }
+
+  .field label {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--ink-soft);
+    margin-bottom: 8px;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+  }
+
+  .input-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+  .input-wrap input[type="number"] {
+    width: 100%;
+    padding: 14px 70px 14px 16px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    font-size: 17px;
+    font-family: var(--num);
+    font-weight: 500;
+    color: var(--ink);
+    background: var(--bg-warm);
+    -moz-appearance: textfield;
+    transition: all 0.2s;
+    letter-spacing: -0.005em;
+    font-variant-numeric: tabular-nums;
+    text-align: left;
+  }
+  .input-wrap input[type="number"]::-webkit-outer-spin-button,
+  .input-wrap input[type="number"]::-webkit-inner-spin-button {
+    -webkit-appearance: none; margin: 0;
+  }
+  .input-wrap input:hover { border-color: var(--ink-mute); }
+  .input-wrap input:focus {
+    outline: none;
+    border-color: var(--accent);
+    background: #fff;
+    box-shadow: 0 0 0 4px rgba(45,74,62,0.08);
+  }
+  .input-suffix {
+    position: absolute;
+    right: 40px;
+    color: var(--ink-mute);
+    font-size: 14px;
+    font-family: var(--sans);
+    pointer-events: none;
+  }
+
+  /* Steppers : empilés verticalement à droite */
+  .stepper-btn {
+    position: absolute;
+    right: 4px;
+    width: 30px;
+    height: calc(50% - 5px);
+    border: none;
+    background: transparent;
+    color: var(--ink-soft);
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    font-family: var(--sans);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.15s;
+    user-select: none;
+    z-index: 2;
+    padding: 0;
+    line-height: 1;
+    border-left: 1px solid var(--line);
+  }
+  .stepper-btn[data-action="plus"] {
+    top: 4px;
+    border-radius: 0 3px 0 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .stepper-btn[data-action="minus"] {
+    bottom: 4px;
+    border-radius: 0 0 3px 0;
+  }
+  .stepper-btn:hover {
+    background: var(--bg-soft);
+    color: var(--accent);
+  }
+  .stepper-btn:active {
+    background: var(--accent);
+    color: #fff;
+  }
+  .helper {
+    font-size: 11px;
+    font-family: var(--serif);
+    font-style: italic;
+    color: var(--ink-mute);
+    margin-top: 6px;
+  }
+
+  /* Toggle */
+  .toggle-group {
+    display: inline-flex;
+    background: var(--bg-soft);
+    padding: 3px;
+    border-radius: var(--radius);
+    margin-bottom: 8px;
+  }
+  .toggle-btn {
+    border: none;
+    background: transparent;
+    padding: 8px 14px;
+    border-radius: 3px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--ink-soft);
+    cursor: pointer;
+    font-family: var(--sans);
+    transition: all 0.2s;
+    letter-spacing: 0.01em;
+  }
+  .toggle-btn.active {
+    background: var(--bg-card);
+    color: var(--ink);
+    box-shadow: 0 1px 2px rgba(28,27,24,0.08);
+  }
+
+  /* HERO mensualité — mode capacité */
+  .hero-top {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 2rem;
+    align-items: start;
+    margin-bottom: 1.75rem;
+  }
+  .endettement-gauge {
+    min-width: 220px;
+    text-align: right;
+  }
+  .gauge-value {
+    font-family: var(--num);
+    font-weight: 600;
+    font-size: 38px;
+    line-height: 1;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+    margin-top: 4px;
+    margin-bottom: 12px;
+    color: #fff;
+  }
+  .gauge-value .gauge-unit {
+    font-size: 0.5em;
+    color: rgba(255,255,255,0.55);
+    margin-left: 4px;
+    font-weight: 500;
+  }
+  .gauge-bar {
+    position: relative;
+    height: 6px;
+    background: rgba(255,255,255,0.12);
+    border-radius: 3px;
+    overflow: visible;
+    margin-bottom: 18px;
+  }
+  .gauge-fill {
+    position: absolute;
+    top: 0; left: 0;
+    height: 100%;
+    border-radius: 3px;
+    transition: width 0.25s ease, background 0.25s ease;
+    width: 0%;
+    background: #88c4a8;
+  }
+  .gauge-fill.warning { background: #d4a847; }
+  .gauge-fill.danger { background: #d97a5a; }
+  .gauge-marker {
+    position: absolute;
+    top: -3px; bottom: -3px;
+    width: 2px;
+    background: rgba(255,255,255,0.6);
+    border-radius: 1px;
+  }
+  .gauge-marker::after {
+    content: '35 %';
+    position: absolute;
+    top: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-family: var(--num);
+    font-size: 9px;
+    color: rgba(255,255,255,0.55);
+    white-space: nowrap;
+    font-weight: 500;
+  }
+  .gauge-status {
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 12px;
+    color: rgba(255,255,255,0.7);
+    margin: 0;
+  }
+  .gauge-status.warning { color: #f0d496; }
+  .gauge-status.danger { color: #f5b5a0; }
+
+  .hero-mensualite {
+    background: linear-gradient(135deg, var(--accent-deep) 0%, var(--accent) 100%);
+    color: #fff;
+    border-radius: var(--radius-lg);
+    padding: 2.5rem 2.5rem 2rem;
+    margin: 2rem 0;
+    position: relative;
+    overflow: hidden;
+  }
+  .hero-mensualite::before {
+    content: '';
+    position: absolute;
+    top: -50%; right: -20%;
+    width: 400px; height: 400px;
+    background: radial-gradient(circle, rgba(168,127,58,0.15) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .hero-eyebrow {
+    font-size: 11px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: rgba(255,255,255,0.6);
+    font-weight: 500;
+    margin-bottom: 0.5rem;
+  }
+  .hero-amount {
+    font-family: var(--num);
+    font-weight: 600;
+    font-size: clamp(48px, 8vw, 68px);
+    line-height: 1;
+    letter-spacing: -0.04em;
+    margin-bottom: 8px;
+    font-variant-numeric: tabular-nums;
+  }
+  .hero-amount .currency {
+    font-size: 0.4em;
+    color: rgba(255,255,255,0.55);
+    font-weight: 500;
+    margin-left: 10px;
+    vertical-align: 0.3em;
+    letter-spacing: -0.01em;
+  }
+  .hero-sub {
+    font-family: var(--serif);
+    font-style: italic;
+    color: rgba(255,255,255,0.7);
+    font-size: 15px;
+    margin-bottom: 0;
+  }
+  .hero-slider-wrap {
+    background: rgba(0,0,0,0.2);
+    border-radius: var(--radius);
+    padding: 1.25rem 1.5rem;
+    backdrop-filter: blur(10px);
+  }
+  .hero-slider-label {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 12px;
+    font-size: 12px;
+    color: rgba(255,255,255,0.7);
+    letter-spacing: 0.02em;
+  }
+  .hero-slider-label .range-values {
+    font-family: var(--num);
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    color: rgba(255,255,255,0.85);
+  }
+  input[type="range"].hero-range {
+    width: 100%;
+    -webkit-appearance: none;
+    appearance: none;
+    height: 4px;
+    background: rgba(255,255,255,0.15);
+    border-radius: 2px;
+    outline: none;
+    cursor: pointer;
+  }
+  input[type="range"].hero-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    background: #fff;
+    cursor: pointer;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.3), 0 0 0 6px rgba(255,255,255,0.1);
+    transition: transform 0.15s;
+  }
+  input[type="range"].hero-range::-webkit-slider-thumb:hover {
+    transform: scale(1.1);
+    box-shadow: 0 2px 8px rgba(0,0,0,0.3), 0 0 0 8px rgba(255,255,255,0.15);
+  }
+  input[type="range"].hero-range::-moz-range-thumb {
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    background: #fff;
+    cursor: pointer;
+    border: none;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+  }
+  .hero-slider-progress {
+    position: relative;
+    height: 0;
+    margin-top: -3px;
+  }
+
+  /* Cards résultats (mode mensualité) */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: 1.4fr 1fr 1fr;
+    gap: 1px;
+    background: var(--line);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    margin: 2rem 0;
+  }
+  .stat {
+    background: var(--bg-card);
+    padding: 1.5rem 1.75rem;
+    position: relative;
+  }
+  .stat.primary {
+    background: var(--accent);
+    color: #fff;
+  }
+  .stat-label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--ink-mute);
+    margin-bottom: 10px;
+    font-weight: 500;
+  }
+  .stat.primary .stat-label { color: rgba(255,255,255,0.65); }
+  .stat-value {
+    font-family: var(--num);
+    font-weight: 600;
+    font-size: 30px;
+    letter-spacing: -0.025em;
+    line-height: 1.05;
+    font-variant-numeric: tabular-nums;
+  }
+  .stat.primary .stat-value { font-weight: 600; font-size: 36px; }
+  .stat-sub {
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 13px;
+    color: var(--ink-mute);
+    margin-top: 8px;
+  }
+  .stat.primary .stat-sub { color: rgba(255,255,255,0.6); }
+
+  /* Détail tableau */
+  .detail-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 15px;
+  }
+  .detail-table td {
+    padding: 12px 0;
+    border-bottom: 1px dashed var(--line-soft);
+    font-family: var(--sans);
+  }
+  .detail-table td:first-child {
+    color: var(--ink-soft);
+  }
+  .detail-table td:last-child {
+    text-align: right;
+    font-family: var(--num);
+    font-weight: 500;
+    font-size: 16px;
+    color: var(--ink);
+    letter-spacing: -0.01em;
+    font-variant-numeric: tabular-nums;
+  }
+  .detail-table tr.major td {
+    padding-top: 16px;
+    border-bottom: 1px solid var(--line);
+    font-weight: 500;
+    color: var(--ink);
+  }
+  .detail-table tr.major td:last-child {
+    font-weight: 600;
+    font-size: 18px;
+  }
+  .detail-table tr.highlight td:last-child {
+    color: var(--accent);
+  }
+  .detail-table tr:last-child td {
+    border-bottom: none;
+  }
+  .badge-inclus {
+    display: inline-block;
+    background: var(--gold-soft);
+    color: var(--gold);
+    font-size: 10px;
+    padding: 3px 9px;
+    border-radius: 99px;
+    margin-left: 10px;
+    font-weight: 500;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    font-family: var(--sans);
+    vertical-align: 2px;
+  }
+
+  /* Endettement bar */
+  .endettement-card {
+    background: var(--bg-warm);
+    border-radius: var(--radius-lg);
+    padding: 1.5rem 1.75rem;
+    margin-top: 2rem;
+    border: 1px solid var(--line-soft);
+  }
+  .endettement-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 12px;
+  }
+  .endettement-label {
+    font-size: 12px;
+    color: var(--ink-soft);
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    font-weight: 500;
+  }
+  .endettement-value {
+    font-family: var(--num);
+    font-size: 22px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+  }
+  .endettement-note {
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 12px;
+    color: var(--ink-mute);
+    margin-top: 8px;
+  }
+
+  /* Graphique */
+  .chart-card {
+    background: var(--bg-card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    padding: 2rem 2.5rem;
+    margin-bottom: 1.5rem;
+  }
+  .chart-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    margin-bottom: 1.5rem;
+    flex-wrap: wrap;
+    gap: 1rem;
+  }
+  .chart-title {
+    font-family: var(--serif);
+    font-weight: 400;
+    font-size: 26px;
+    letter-spacing: -0.01em;
+    line-height: 1.1;
+  }
+  .chart-title em {
+    font-style: italic;
+    color: var(--accent);
+  }
+  .chart-subtitle {
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 13px;
+    color: var(--ink-mute);
+    margin-top: 4px;
+  }
+  .chart-legend {
+    display: flex;
+    gap: 1.25rem;
+    font-size: 12px;
+    color: var(--ink-soft);
+  }
+  .legend-dot {
+    display: inline-block;
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    margin-right: 6px;
+    vertical-align: middle;
+  }
+  .chart-wrap {
+    position: relative;
+    height: 320px;
+  }
+
+  /* Tableau amortissement */
+  .amort-card {
+    background: var(--bg-card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    margin-bottom: 1.5rem;
+  }
+  .amort-toggle {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 1.5rem 2rem;
+    cursor: pointer;
+    user-select: none;
+    transition: background 0.2s;
+  }
+  .amort-toggle:hover { background: var(--bg-warm); }
+  .amort-toggle h3 {
+    font-family: var(--serif);
+    font-weight: 400;
+    font-size: 22px;
+    letter-spacing: -0.01em;
+  }
+  .chevron {
+    color: var(--ink-mute);
+    font-size: 12px;
+    transition: transform 0.3s;
+  }
+  .chevron.open { transform: rotate(180deg); }
+  .amort-table-wrap {
+    max-height: 0;
+    overflow: hidden;
+    transition: max-height 0.4s ease;
+  }
+  .amort-table-wrap.open {
+    max-height: 2000px;
+  }
+  .amort-table-inner {
+    overflow-x: auto;
+    padding: 0 2rem 1.5rem;
+  }
+  .amort-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    min-width: 600px;
+  }
+  .amort-table th {
+    text-align: right;
+    padding: 12px 14px;
+    font-family: var(--sans);
+    font-weight: 500;
+    color: var(--ink-mute);
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    border-bottom: 1px solid var(--line);
+    background: var(--bg-warm);
+  }
+  .amort-table th:first-child { text-align: left; }
+  .amort-table td {
+    padding: 11px 14px;
+    text-align: right;
+    border-bottom: 1px solid var(--line-soft);
+    font-family: var(--num);
+    font-weight: 500;
+    font-size: 13px;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.005em;
+  }
+  .amort-table td:first-child {
+    text-align: left;
+    font-family: var(--sans);
+    font-size: 12px;
+    color: var(--ink-soft);
+    font-weight: 500;
+    letter-spacing: 0.02em;
+  }
+  .amort-table tr:hover td { background: var(--bg-warm); }
+  .amort-table tr:last-child td { border-bottom: none; }
+
+  /* Boutons download */
+  .actions {
+    display: flex;
+    gap: 12px;
+    margin-top: 2rem;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .btn {
+    border: none;
+    padding: 14px 24px;
+    border-radius: var(--radius);
+    font-size: 13px;
+    font-family: var(--sans);
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    letter-spacing: 0.01em;
+  }
+  .btn-primary {
+    background: var(--ink);
+    color: var(--bg);
+  }
+  .btn-primary:hover {
+    background: var(--accent-deep);
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(28,27,24,0.15);
+  }
+  .btn-secondary {
+    background: transparent;
+    color: var(--ink);
+    border: 1px solid var(--line);
+  }
+  .btn-secondary:hover {
+    background: var(--bg-card);
+    border-color: var(--ink-soft);
+  }
+
+  /* Footer */
+  .footer {
+    text-align: center;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 12px;
+    color: var(--ink-mute);
+    margin-top: 2.5rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--line);
+  }
+  .footer-ornament {
+    display: block;
+    width: 32px;
+    height: 1px;
+    background: var(--gold);
+    opacity: 0.4;
+    margin: 0 auto 1rem;
+  }
+
+  /* Responsive */
+  @media (max-width: 700px) {
+    body { padding: 1.5rem 1rem; }
+    .card { padding: 1.5rem; }
+    .grid { grid-template-columns: 1fr; }
+    .field.full { grid-column: span 1; }
+    .stats-grid { grid-template-columns: 1fr; }
+    .hero-mensualite { padding: 1.75rem; }
+    .hero-top {
+      grid-template-columns: 1fr;
+      gap: 1.5rem;
+    }
+    .endettement-gauge {
+      text-align: left;
+      min-width: 0;
+    }
+    .endettement-gauge .hero-eyebrow { text-align: left !important; }
+    .chart-card { padding: 1.5rem; }
+    .amort-toggle { padding: 1.25rem 1.5rem; }
+    .amort-table-inner { padding: 0 1rem 1rem; }
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+
+  <header class="header">
+    <p class="eyebrow">Outil de simulation</p>
+    <h1>Crédit <em>immobilier</em></h1>
+    <p class="lede">Capacité d'emprunt, mensualité, frais de notaire, agence et assurance — tout sur un seul outil.</p>
+  </header>
+
+  <div class="card">
+
+    <div class="tabs">
+      <button class="tab active" data-mode="mensualite">
+        <span class="tab-label">i.</span> Calcul de mensualité
+      </button>
+      <button class="tab" data-mode="capacite">
+        <span class="tab-label">ii.</span> Capacité d'emprunt
+      </button>
+    </div>
+
+    <p class="section-heading">Paramètres du projet</p>
+
+    <div class="grid">
+
+      <div class="field full" id="field-prix">
+        <label>Prix du bien <span id="prix-fai-label" style="text-transform:none; letter-spacing:0; font-family:var(--serif); font-style:italic; color:var(--ink-mute);">(frais d'agence inclus)</span></label>
+        <div class="input-wrap" data-step="1000">
+          <button type="button" class="stepper-btn" data-target="prix" data-action="minus" aria-label="Diminuer">−</button>
+          <input type="number" id="prix" value="300000" min="0" step="1000">
+          <button type="button" class="stepper-btn" data-target="prix" data-action="plus" aria-label="Augmenter">+</button>
+          <span class="input-suffix">€</span>
+        </div>
+      </div>
+
+      <div class="field" id="field-revenus" style="display: none;">
+        <label>Revenus nets mensuels (foyer)</label>
+        <div class="input-wrap">
+          <button type="button" class="stepper-btn" data-target="revenus" data-action="minus" aria-label="Diminuer">−</button>
+          <input type="number" id="revenus" value="4000" min="0" step="100">
+          <button type="button" class="stepper-btn" data-target="revenus" data-action="plus" aria-label="Augmenter">+</button>
+          <span class="input-suffix">€</span>
+        </div>
+        <p class="helper">Tous revenus du foyer après impôts</p>
+      </div>
+
+      <div class="field" id="field-endettement" style="display: none;">
+        <label>Taux d'endettement max</label>
+        <div class="input-wrap">
+          <button type="button" class="stepper-btn" data-target="endettement" data-action="minus" aria-label="Diminuer">−</button>
+          <input type="number" id="endettement" value="35" min="10" max="50" step="1">
+          <button type="button" class="stepper-btn" data-target="endettement" data-action="plus" aria-label="Augmenter">+</button>
+          <span class="input-suffix">%</span>
+        </div>
+        <p class="helper">Plafond HCSF : 35 %</p>
+      </div>
+
+      <div class="field">
+        <label>Apport personnel</label>
+        <div class="input-wrap">
+          <button type="button" class="stepper-btn" data-target="apport" data-action="minus" aria-label="Diminuer">−</button>
+          <input type="number" id="apport" value="30000" min="0" step="1000">
+          <button type="button" class="stepper-btn" data-target="apport" data-action="plus" aria-label="Augmenter">+</button>
+          <span class="input-suffix">€</span>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Durée du prêt</label>
+        <div class="input-wrap">
+          <button type="button" class="stepper-btn" data-target="duree" data-action="minus" aria-label="Diminuer">−</button>
+          <input type="number" id="duree" value="25" min="1" max="30" step="1">
+          <button type="button" class="stepper-btn" data-target="duree" data-action="plus" aria-label="Augmenter">+</button>
+          <span class="input-suffix">ans</span>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Taux nominal (hors assurance)</label>
+        <div class="input-wrap">
+          <button type="button" class="stepper-btn" data-target="taux" data-action="minus" aria-label="Diminuer">−</button>
+          <input type="number" id="taux" value="3.5" min="0" max="15" step="0.01">
+          <button type="button" class="stepper-btn" data-target="taux" data-action="plus" aria-label="Augmenter">+</button>
+          <span class="input-suffix">%</span>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Taux assurance emprunteur</label>
+        <div class="input-wrap">
+          <button type="button" class="stepper-btn" data-target="assurance" data-action="minus" aria-label="Diminuer">−</button>
+          <input type="number" id="assurance" value="0.34" min="0" max="3" step="0.01">
+          <button type="button" class="stepper-btn" data-target="assurance" data-action="plus" aria-label="Augmenter">+</button>
+          <span class="input-suffix">%</span>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Frais de notaire</label>
+        <div class="input-wrap">
+          <button type="button" class="stepper-btn" data-target="notaire" data-action="minus" aria-label="Diminuer">−</button>
+          <input type="number" id="notaire" value="7.5" min="0" max="15" step="0.1">
+          <button type="button" class="stepper-btn" data-target="notaire" data-action="plus" aria-label="Augmenter">+</button>
+          <span class="input-suffix">%</span>
+        </div>
+        <p class="helper">Neuf : 2-3 % &nbsp;·&nbsp; Ancien : 7-8 %</p>
+      </div>
+
+      <div class="field">
+        <label>Frais d'agence</label>
+        <div class="toggle-group">
+          <button class="toggle-btn active" data-agence="inclus">Inclus dans le prix</button>
+          <button class="toggle-btn" data-agence="hors">À ajouter</button>
+        </div>
+        <div class="input-wrap" id="agence-input-wrap" style="display: none; margin-top: 4px;">
+          <button type="button" class="stepper-btn" data-target="agence" data-action="minus" aria-label="Diminuer">−</button>
+          <input type="number" id="agence" value="5" min="0" max="15" step="0.1">
+          <button type="button" class="stepper-btn" data-target="agence" data-action="plus" aria-label="Augmenter">+</button>
+          <span class="input-suffix">%</span>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Frais de dossier (banque)</label>
+        <div class="toggle-group">
+          <button class="toggle-btn active" data-dossier-state="offerts">Frais offerts</button>
+          <button class="toggle-btn" data-dossier-state="ajouter">À ajouter</button>
+        </div>
+        <div id="dossier-detail" style="display: none;">
+          <div class="toggle-group" style="margin-top: 4px;">
+            <button class="toggle-btn active" data-dossier="montant">Montant fixe</button>
+            <button class="toggle-btn" data-dossier="pct">% du prêt</button>
+          </div>
+          <div class="input-wrap" id="dossier-montant-wrap" style="margin-top: 4px;">
+            <button type="button" class="stepper-btn" data-target="dossier-montant" data-action="minus" aria-label="Diminuer">−</button>
+            <input type="number" id="dossier-montant" value="1000" min="0" step="100">
+            <button type="button" class="stepper-btn" data-target="dossier-montant" data-action="plus" aria-label="Augmenter">+</button>
+            <span class="input-suffix">€</span>
+          </div>
+          <div class="input-wrap" id="dossier-pct-wrap" style="display: none; margin-top: 4px;">
+            <button type="button" class="stepper-btn" data-target="dossier-pct" data-action="minus" aria-label="Diminuer">−</button>
+            <input type="number" id="dossier-pct" value="1" min="0" max="3" step="0.01">
+            <button type="button" class="stepper-btn" data-target="dossier-pct" data-action="plus" aria-label="Augmenter">+</button>
+            <span class="input-suffix">%</span>
+          </div>
+        </div>
+        <p class="helper">Souvent négociables avec le banquier</p>
+      </div>
+
+      <div class="field">
+        <label>Frais de garantie (caution / hypothèque)</label>
+        <div class="input-wrap">
+          <button type="button" class="stepper-btn" data-target="garantie" data-action="minus" aria-label="Diminuer">−</button>
+          <input type="number" id="garantie" value="1" min="0" max="5" step="0.01">
+          <button type="button" class="stepper-btn" data-target="garantie" data-action="plus" aria-label="Augmenter">+</button>
+          <span class="input-suffix">%</span>
+        </div>
+        <p class="helper">Caution : ~1 % &nbsp;·&nbsp; Hypothèque : ~1,5-2 %</p>
+      </div>
+
+    </div>
+
+    <!-- HERO mensualité (mode capacité) -->
+    <div class="hero-mensualite" id="hero-capacite" style="display: none;">
+      <div class="hero-top">
+        <div>
+          <p class="hero-eyebrow">Votre mensualité</p>
+          <div class="hero-amount">
+            <span id="hero-amount-value">1 400</span><span class="currency">€/mois</span>
+          </div>
+          <p class="hero-sub">soit un bien finançable jusqu'à <strong id="hero-bien" style="font-style:normal; color:#fff; font-weight:500;">300 000 €</strong></p>
+        </div>
+        <div class="endettement-gauge">
+          <p class="hero-eyebrow" style="text-align: right;">Taux d'endettement</p>
+          <div class="gauge-value">
+            <span id="gauge-percent">35,0</span><span class="gauge-unit">%</span>
+          </div>
+          <div class="gauge-bar">
+            <div class="gauge-fill" id="gauge-fill"></div>
+            <div class="gauge-marker" style="left: 35%;" title="Plafond HCSF 35 %"></div>
+          </div>
+          <p class="gauge-status" id="gauge-status">Dans la limite HCSF</p>
+        </div>
+      </div>
+
+      <div class="hero-slider-wrap">
+        <div class="hero-slider-label">
+          <span>Ajustez la mensualité pour explorer</span>
+          <span class="range-values"><span id="range-min">280 €</span> — <span id="range-max">2 000 €</span></span>
+        </div>
+        <input type="range" class="hero-range" id="hero-slider" min="200" max="3000" step="10" value="1400">
+      </div>
+    </div>
+
+    <!-- Stats secondaires (mode capacité) -->
+    <div class="stats-grid stats-capacite" id="stats-capacite" style="display: none; grid-template-columns: 1fr 1fr;">
+      <div class="stat">
+        <p class="stat-label">Capital emprunté</p>
+        <p class="stat-value" id="stat-capital-cap">—</p>
+      </div>
+      <div class="stat">
+        <p class="stat-label">Coût total du crédit</p>
+        <p class="stat-value" id="stat-cout-cap">—</p>
+        <p class="stat-sub">intérêts + assurance</p>
+      </div>
+    </div>
+
+    <!-- Stats (mode mensualité) -->
+    <div class="stats-grid" id="stats-mensualite">
+      <div class="stat primary">
+        <p class="stat-label">Mensualité totale</p>
+        <p class="stat-value" id="stat-mensualite">—</p>
+        <p class="stat-sub">crédit + assurance</p>
+      </div>
+      <div class="stat">
+        <p class="stat-label">Capital emprunté</p>
+        <p class="stat-value" id="stat-capital">—</p>
+      </div>
+      <div class="stat">
+        <p class="stat-label">Coût total du crédit</p>
+        <p class="stat-value" id="stat-cout">—</p>
+        <p class="stat-sub">intérêts + assurance</p>
+      </div>
+    </div>
+
+    <p class="section-heading">Détail de l'opération</p>
+
+    <table class="detail-table">
+      <tr><td>Prix du bien <span id="prix-badge"></span></td><td id="row-prix">—</td></tr>
+      <tr><td>Frais de notaire</td><td id="row-notaire">—</td></tr>
+      <tr id="row-agence-tr"><td>Frais d'agence</td><td id="row-agence">—</td></tr>
+      <tr id="row-dossier-tr"><td>Frais de dossier</td><td id="row-dossier">—</td></tr>
+      <tr><td>Frais de garantie</td><td id="row-garantie">—</td></tr>
+      <tr class="major"><td>Budget total de l'acquisition</td><td id="row-total">—</td></tr>
+      <tr><td>– Apport personnel</td><td id="row-apport">—</td></tr>
+      <tr class="major highlight"><td>= Capital emprunté</td><td id="row-capital">—</td></tr>
+    </table>
+
+    <div class="endettement-card" id="endettement-card">
+      <div class="endettement-header">
+        <span class="endettement-label" id="endettement-text">Revenus nets nécessaires (endettement 35 %)</span>
+        <span class="endettement-value" id="endettement-amount">—</span>
+      </div>
+      <p class="endettement-note">Le HCSF recommande de ne pas dépasser 35 % de taux d'endettement (mensualité ÷ revenus nets du foyer).</p>
+    </div>
+
+  </div>
+
+  <!-- Graphique d'amortissement -->
+  <div class="chart-card">
+    <div class="chart-header">
+      <div>
+        <h2 class="chart-title">Évolution <em>du remboursement</em></h2>
+        <p class="chart-subtitle">Composition de chaque année et capital restant dû dans le temps</p>
+      </div>
+      <div class="chart-legend">
+        <span><span class="legend-dot" style="background: #2d4a3e;"></span>Capital</span>
+        <span><span class="legend-dot" style="background: #a87f3a;"></span>Intérêts</span>
+        <span><span class="legend-dot" style="background: #b8a888;"></span>Assurance</span>
+        <span><span class="legend-dot" style="background: #8b3a1f;"></span>CRD</span>
+      </div>
+    </div>
+    <div class="chart-wrap">
+      <canvas id="amort-chart"></canvas>
+    </div>
+  </div>
+
+  <!-- Tableau amortissement -->
+  <div class="amort-card">
+    <div class="amort-toggle" id="amort-toggle">
+      <div>
+        <h3>Tableau d'amortissement annuel</h3>
+      </div>
+      <span class="chevron" id="amort-chevron">▼</span>
+    </div>
+    <div class="amort-table-wrap" id="amort-wrap">
+      <div class="amort-table-inner">
+        <table class="amort-table">
+          <thead>
+            <tr>
+              <th>Année</th>
+              <th>Mensualité</th>
+              <th>Capital remb.</th>
+              <th>Intérêts</th>
+              <th>Assurance</th>
+              <th>Capital restant dû</th>
+            </tr>
+          </thead>
+          <tbody id="amort-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="actions">
+    <button class="btn btn-primary" id="btn-download">
+      Télécharger la synthèse (PDF)
+    </button>
+    <button class="btn btn-secondary" id="btn-download-xlsx">
+      Exporter l'amortissement (Excel)
+    </button>
+  </div>
+
+  <footer class="footer">
+    <span class="footer-ornament"></span>
+    Calculs indicatifs · L'assurance est calculée sur le capital initial
+  </footer>
+
+</div>
+
+<script>
+(function() {
+  const fmt = n => {
+    if (!isFinite(n) || isNaN(n)) return '—';
+    return new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }).format(Math.round(n)) + ' €';
+  };
+  const fmtRaw = n => isFinite(n) ? Math.round(n).toLocaleString('fr-FR') : '—';
+
+  let mode = 'mensualite';
+  let agenceMode = 'inclus';
+  let dossierState = 'offerts'; // 'offerts' ou 'ajouter'
+  let dossierMode = 'montant'; // 'montant' ou 'pct'
+  let userMensOverride = null; // mensualité forcée par le curseur en mode capacité
+  let chart = null;
+  let lastCompute = null;
+
+  const $ = id => document.getElementById(id);
+  const val = id => parseFloat($(id).value) || 0;
+
+  // Boutons stepper (+ / -)
+  document.querySelectorAll('.stepper-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const targetId = btn.dataset.target;
+      const action = btn.dataset.action;
+      const input = $(targetId);
+      const step = parseFloat(input.step) || 1;
+      const min = input.min !== '' ? parseFloat(input.min) : -Infinity;
+      const max = input.max !== '' ? parseFloat(input.max) : Infinity;
+      let current = parseFloat(input.value) || 0;
+      let next = action === 'plus' ? current + step : current - step;
+      // Évite les artefacts de virgule flottante (ex: 0.34 + 0.1 = 0.43999999)
+      const decimals = (step.toString().split('.')[1] || '').length;
+      if (decimals > 0) next = Math.round(next * Math.pow(10, decimals)) / Math.pow(10, decimals);
+      next = Math.max(min, Math.min(max, next));
+      input.value = next;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+  });
+
+  // Tabs
+  document.querySelectorAll('.tab').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      mode = btn.dataset.mode;
+      userMensOverride = null;
+      $('field-prix').style.display = mode === 'mensualite' ? 'flex' : 'none';
+      $('field-revenus').style.display = mode === 'capacite' ? 'flex' : 'none';
+      $('field-endettement').style.display = mode === 'capacite' ? 'flex' : 'none';
+      $('hero-capacite').style.display = mode === 'capacite' ? 'block' : 'none';
+      $('stats-mensualite').style.display = mode === 'mensualite' ? 'grid' : 'none';
+      $('stats-capacite').style.display = mode === 'capacite' ? 'grid' : 'none';
+      $('endettement-card').style.display = mode === 'mensualite' ? 'block' : 'none';
+      compute();
+    });
+  });
+
+  // Toggle agence
+  document.querySelectorAll('.toggle-btn[data-agence]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.toggle-btn[data-agence]').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      agenceMode = btn.dataset.agence;
+      $('agence-input-wrap').style.display = agenceMode === 'hors' ? 'flex' : 'none';
+      $('prix-fai-label').textContent = agenceMode === 'inclus' ? '(frais d\'agence inclus)' : '(net vendeur)';
+      compute();
+    });
+  });
+
+  // Toggle frais de dossier : offerts / à ajouter
+  document.querySelectorAll('.toggle-btn[data-dossier-state]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.toggle-btn[data-dossier-state]').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      dossierState = btn.dataset.dossierState;
+      $('dossier-detail').style.display = dossierState === 'ajouter' ? 'block' : 'none';
+      compute();
+    });
+  });
+
+  // Toggle frais de dossier (montant vs %)
+  document.querySelectorAll('.toggle-btn[data-dossier]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.toggle-btn[data-dossier]').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      dossierMode = btn.dataset.dossier;
+      $('dossier-montant-wrap').style.display = dossierMode === 'montant' ? 'flex' : 'none';
+      $('dossier-pct-wrap').style.display = dossierMode === 'pct' ? 'flex' : 'none';
+      compute();
+    });
+  });
+
+  // Inputs
+  ['prix', 'revenus', 'endettement', 'apport', 'duree', 'taux', 'assurance', 'notaire', 'agence', 'dossier-montant', 'dossier-pct', 'garantie'].forEach(id => {
+    $(id).addEventListener('input', () => {
+      // Si l'utilisateur change un paramètre, le curseur revient à la mensualité calculée
+      if (mode === 'capacite' && id !== 'apport') userMensOverride = null;
+      compute();
+    });
+  });
+
+  // Curseur mensualité
+  $('hero-slider').addEventListener('input', (e) => {
+    userMensOverride = parseFloat(e.target.value);
+    compute();
+  });
+
+  // Amortissement toggle
+  $('amort-toggle').addEventListener('click', () => {
+    $('amort-wrap').classList.toggle('open');
+    $('amort-chevron').classList.toggle('open');
+  });
+
+  function mensualiteCredit(capital, tauxAnnuel, dureeAnnees) {
+    const n = dureeAnnees * 12;
+    const t = tauxAnnuel / 100 / 12;
+    if (t === 0) return capital / n;
+    return capital * t / (1 - Math.pow(1 + t, -n));
+  }
+
+  function buildAmortAnnuel(capital, tauxAnnuel, dureeAnnees, tauxAssurance) {
+    const tMois = tauxAnnuel / 100 / 12;
+    const mensCredit = mensualiteCredit(capital, tauxAnnuel, dureeAnnees);
+    const mensAssurance = capital * (tauxAssurance / 100) / 12;
+    const mensTotale = mensCredit + mensAssurance;
+    let crd = capital;
+    const annees = [];
+
+    for (let annee = 1; annee <= dureeAnnees; annee++) {
+      let capRemb = 0, interets = 0, assurance = 0;
+      for (let mois = 1; mois <= 12; mois++) {
+        if (crd <= 0) break;
+        const int = crd * tMois;
+        let capMois = mensCredit - int;
+        if (capMois > crd) capMois = crd;
+        crd -= capMois;
+        capRemb += capMois;
+        interets += int;
+        assurance += mensAssurance;
+      }
+      annees.push({ annee, mensualite: mensTotale, capitalRembourse: capRemb, interets, assurance, crd: Math.max(0, crd) });
+    }
+    return annees;
+  }
+
+  function compute() {
+    const apport = val('apport');
+    const duree = val('duree');
+    const taux = val('taux');
+    const tauxAssurance = val('assurance');
+    const pctNotaire = val('notaire') / 100;
+    const pctAgenceRaw = val('agence') / 100;
+    const pctAgence = agenceMode === 'hors' ? pctAgenceRaw : 0;
+    const pctGarantie = val('garantie') / 100;
+    const dossierFixe = (dossierState === 'ajouter' && dossierMode === 'montant') ? val('dossier-montant') : 0;
+    const pctDossier = (dossierState === 'ajouter' && dossierMode === 'pct') ? val('dossier-pct') / 100 : 0;
+
+    let prix, capital, mensCredit, mensAssurance, mensTotale, totalBudget, fraisNotaire, fraisAgence, fraisDossier, fraisGarantie;
+
+    const n = duree * 12;
+    const t = taux / 100 / 12;
+    const facteurCredit = t === 0 ? 1 / n : t / (1 - Math.pow(1 + t, -n));
+    const facteurAssurance = (tauxAssurance / 100) / 12;
+
+    if (mode === 'mensualite') {
+      prix = val('prix');
+      fraisAgence = prix * pctAgence;
+      fraisNotaire = prix * pctNotaire;
+      // Capital = budget total (hors dossier/garantie qui dépendent du capital) - apport
+      // Comme frais de dossier en % et garantie dépendent du capital, on résout :
+      // capital = (prix + notaire + agence - apport + dossierFixe) / (1 - pctDossierVar - pctGarantie)
+      const numerateur = prix + fraisNotaire + fraisAgence - apport + dossierFixe;
+      const denominateur = 1 - pctDossier - pctGarantie;
+      capital = denominateur > 0 ? Math.max(0, numerateur / denominateur) : 0;
+      fraisDossier = dossierFixe + capital * pctDossier;
+      fraisGarantie = capital * pctGarantie;
+      totalBudget = prix + fraisNotaire + fraisAgence + fraisDossier + fraisGarantie;
+      mensCredit = mensualiteCredit(capital, taux, duree);
+      mensAssurance = capital * facteurAssurance;
+      mensTotale = mensCredit + mensAssurance;
+    } else {
+      const revenus = val('revenus');
+      const tauxEnd = val('endettement') / 100;
+      const mensCalcul = revenus * tauxEnd;
+      mensTotale = userMensOverride !== null ? userMensOverride : mensCalcul;
+
+      // Mettre à jour le curseur si pas d'override
+      const slider = $('hero-slider');
+      const minSlider = Math.max(200, mensCalcul * 0.2);
+      const maxSlider = Math.max(mensCalcul * 1.5, 2000);
+      slider.min = Math.round(minSlider);
+      slider.max = Math.round(maxSlider);
+      $('range-min').textContent = fmt(minSlider);
+      $('range-max').textContent = fmt(maxSlider);
+      if (userMensOverride === null) slider.value = Math.round(mensTotale);
+
+      capital = mensTotale / (facteurCredit + facteurAssurance);
+      mensCredit = capital * facteurCredit;
+      mensAssurance = capital * facteurAssurance;
+      fraisDossier = dossierFixe + capital * pctDossier;
+      fraisGarantie = capital * pctGarantie;
+      totalBudget = capital + apport;
+      // Prix = budget - notaire - agence - dossier - garantie
+      // budget = prix * (1 + pctNotaire + pctAgence) + dossier + garantie
+      const restePourPrixEtFrais = totalBudget - fraisDossier - fraisGarantie;
+      prix = restePourPrixEtFrais / (1 + pctNotaire + pctAgence);
+      fraisNotaire = prix * pctNotaire;
+      fraisAgence = prix * pctAgence;
+    }
+
+    const coutTotal = (mensCredit * n - capital) + (mensAssurance * n);
+
+    // Display mode mensualité
+    $('stat-mensualite').textContent = fmt(mensTotale);
+    $('stat-capital').textContent = fmt(capital);
+    $('stat-cout').textContent = fmt(coutTotal);
+
+    // Display mode capacité (stats secondaires)
+    $('stat-capital-cap').textContent = fmt(capital);
+    $('stat-cout-cap').textContent = fmt(coutTotal);
+
+    // Display mode capacité (hero)
+    $('hero-amount-value').textContent = Math.round(mensTotale).toLocaleString('fr-FR');
+    $('hero-bien').textContent = fmt(prix);
+
+    // Détail
+    $('row-prix').textContent = fmt(prix);
+    $('row-notaire').textContent = fmt(fraisNotaire);
+    $('row-agence').textContent = agenceMode === 'inclus' ? 'inclus' : fmt(fraisAgence);
+    $('row-dossier').textContent = dossierState === 'offerts' ? 'offerts' : fmt(fraisDossier);
+    $('row-garantie').textContent = fmt(fraisGarantie);
+    $('row-total').textContent = fmt(totalBudget);
+    $('row-apport').textContent = fmt(apport);
+    $('row-capital').textContent = fmt(capital);
+    $('prix-badge').innerHTML = agenceMode === 'inclus' ? '<span class="badge-inclus">agence incluse</span>' : '';
+
+    if (agenceMode === 'inclus') {
+      $('row-agence-tr').style.opacity = '0.5';
+    } else {
+      $('row-agence-tr').style.opacity = '1';
+    }
+    $('row-dossier-tr').style.opacity = dossierState === 'offerts' ? '0.5' : '1';
+
+    // Endettement (mode mensualité)
+    const tauxEndCalc = val('revenus') > 0 ? (mensTotale / val('revenus')) * 100 : 0;
+    $('endettement-amount').textContent = fmt(mensTotale / 0.35);
+    $('endettement-text').textContent = 'Revenus nets nécessaires (endettement 35 %)';
+
+    // Jauge d'endettement (mode capacité) : réagit au curseur
+    if (mode === 'capacite') {
+      const revenus = val('revenus');
+      const tauxEffectif = revenus > 0 ? (mensTotale / revenus) * 100 : 0;
+      $('gauge-percent').textContent = tauxEffectif.toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+      // Barre : on cale 100% de la barre sur 50% d'endettement, ce qui place le marqueur HCSF 35% à 70% de la barre
+      // Mais on utilise une échelle simple : 1% endettement = 2% de barre, jusqu'à 50%
+      const barWidth = Math.min(100, (tauxEffectif / 50) * 100);
+      const fill = $('gauge-fill');
+      fill.style.width = barWidth + '%';
+      fill.classList.remove('warning', 'danger');
+      const status = $('gauge-status');
+      status.classList.remove('warning', 'danger');
+      if (tauxEffectif <= 35) {
+        status.textContent = 'Dans la limite HCSF (35 %)';
+      } else if (tauxEffectif <= 40) {
+        fill.classList.add('warning');
+        status.classList.add('warning');
+        status.textContent = 'Au-delà du plafond HCSF';
+      } else {
+        fill.classList.add('danger');
+        status.classList.add('danger');
+        status.textContent = 'Endettement très élevé';
+      }
+      // Repositionner le marker à 35% sur l'échelle 0-50%, soit 70% de la barre
+      document.querySelector('.gauge-marker').style.left = '70%';
+    }
+
+    // Amortissement
+    const amort = buildAmortAnnuel(capital, taux, duree, tauxAssurance);
+    renderTable(amort);
+    renderChart(amort);
+
+    lastCompute = {
+      mode, agenceMode, dossierState, dossierMode, prix, fraisNotaire, fraisAgence, fraisDossier, fraisGarantie, totalBudget, apport, capital,
+      duree, taux, tauxAssurance, mensCredit, mensAssurance, mensTotale, coutTotal,
+      revenus: val('revenus'), endettement: val('endettement'), amort
+    };
+  }
+
+  function renderTable(amort) {
+    const tbody = $('amort-body');
+    tbody.innerHTML = '';
+    amort.forEach(row => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>Année ${row.annee}</td>
+        <td>${fmt(row.mensualite)}</td>
+        <td>${fmt(row.capitalRembourse)}</td>
+        <td>${fmt(row.interets)}</td>
+        <td>${fmt(row.assurance)}</td>
+        <td>${fmt(row.crd)}</td>
+      `;
+      tbody.appendChild(tr);
+    });
+  }
+
+  function renderChart(amort) {
+    const ctx = $('amort-chart').getContext('2d');
+    const labels = amort.map(r => 'An ' + r.annee);
+    const dataCapital = amort.map(r => Math.round(r.capitalRembourse));
+    const dataInterets = amort.map(r => Math.round(r.interets));
+    const dataAssurance = amort.map(r => Math.round(r.assurance));
+    const dataCrd = amort.map(r => Math.round(r.crd));
+
+    if (chart) chart.destroy();
+
+    chart = new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels,
+        datasets: [
+          {
+            label: 'Capital remboursé',
+            data: dataCapital,
+            backgroundColor: '#2d4a3e',
+            stack: 'paid',
+            order: 2,
+            borderRadius: 2
+          },
+          {
+            label: 'Intérêts',
+            data: dataInterets,
+            backgroundColor: '#a87f3a',
+            stack: 'paid',
+            order: 2,
+            borderRadius: 2
+          },
+          {
+            label: 'Assurance',
+            data: dataAssurance,
+            backgroundColor: '#b8a888',
+            stack: 'paid',
+            order: 2,
+            borderRadius: 2
+          },
+          {
+            label: 'Capital restant dû',
+            data: dataCrd,
+            type: 'line',
+            borderColor: '#8b3a1f',
+            backgroundColor: 'rgba(139,58,31,0.05)',
+            borderWidth: 2.5,
+            tension: 0.3,
+            fill: false,
+            yAxisID: 'y1',
+            pointRadius: 0,
+            pointHoverRadius: 5,
+            pointHoverBackgroundColor: '#8b3a1f',
+            order: 1
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            backgroundColor: '#1c1b18',
+            titleFont: { family: 'Manrope', size: 12, weight: 600 },
+            bodyFont: { family: 'Manrope', size: 12, weight: 500 },
+            padding: 12,
+            cornerRadius: 4,
+            callbacks: {
+              label: ctx => ctx.dataset.label + ' : ' + fmt(ctx.parsed.y)
+            }
+          }
+        },
+        scales: {
+          x: {
+            stacked: true,
+            grid: { display: false },
+            ticks: {
+              font: { family: 'Manrope', size: 11, weight: 500 },
+              color: '#8a8579',
+              maxRotation: 0,
+              autoSkip: true,
+              maxTicksLimit: 12
+            }
+          },
+          y: {
+            stacked: true,
+            position: 'left',
+            grid: { color: '#e8e3d7' },
+            ticks: {
+              font: { family: 'Manrope', size: 11, weight: 500 },
+              color: '#8a8579',
+              callback: v => (v / 1000).toLocaleString('fr-FR') + ' k€'
+            },
+            title: {
+              display: true,
+              text: 'Versements annuels',
+              font: { family: 'Instrument Serif', size: 12, style: 'italic' },
+              color: '#8a8579'
+            }
+          },
+          y1: {
+            position: 'right',
+            grid: { display: false },
+            ticks: {
+              font: { family: 'Manrope', size: 11, weight: 500 },
+              color: '#8b3a1f',
+              callback: v => (v / 1000).toLocaleString('fr-FR') + ' k€'
+            },
+            title: {
+              display: true,
+              text: 'Capital restant dû',
+              font: { family: 'Instrument Serif', size: 12, style: 'italic' },
+              color: '#8b3a1f'
+            }
+          }
+        }
+      }
+    });
+  }
+
+  // === Download PDF ===
+  $('btn-download').addEventListener('click', () => {
+    if (!lastCompute) return;
+    const d = lastCompute;
+    const today = new Date().toLocaleDateString('fr-FR');
+
+    // Capture du graphique en image
+    let chartImg = '';
+    try {
+      const canvas = $('amort-chart');
+      if (canvas && chart) {
+        // Force un re-render pour s'assurer que le canvas est à jour
+        chart.update('none');
+        chartImg = canvas.toDataURL('image/png', 1.0);
+      }
+    } catch (e) {
+      console.warn('Capture du graphique impossible :', e);
+    }
+
+    const chartSection = chartImg
+      ? `<h2>Évolution du remboursement</h2>
+         <div class="chart-block">
+           <img src="${chartImg}" alt="Graphique d'amortissement" style="width: 100%; max-width: 760px; height: auto; display: block;">
+           <div class="chart-legend-pdf">
+             <span><i style="background:#2d4a3e"></i>Capital remboursé</span>
+             <span><i style="background:#a87f3a"></i>Intérêts</span>
+             <span><i style="background:#b8a888"></i>Assurance</span>
+             <span><i style="background:#8b3a1f"></i>Capital restant dû</span>
+           </div>
+         </div>`
+      : '';
+
+    const html = `<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><title>Synthèse crédit immobilier</title>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Manrope:wght@400;500;600&family=Inter+Tight:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  body { font-family: 'Inter Tight', sans-serif; color: #1c1b18; max-width: 780px; margin: 2rem auto; padding: 1rem; line-height: 1.5; }
+  h1 { font-family: 'Instrument Serif', serif; font-size: 32px; margin-bottom: 4px; font-weight: 400; letter-spacing: -0.01em; }
+  h1 em { color: #2d4a3e; font-style: italic; }
+  .date { color: #8a8579; font-size: 12px; margin-bottom: 2rem; font-style: italic; font-family: 'Instrument Serif', serif; }
+  h2 { font-family: 'Instrument Serif', serif; font-size: 20px; margin: 1.75rem 0 0.75rem; font-weight: 400; border-bottom: 1px solid #d9d4c8; padding-bottom: 6px; letter-spacing: -0.01em; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 1rem; }
+  th, td { padding: 7px 10px; text-align: right; border-bottom: 1px solid #f0eee7; }
+  th:first-child, td:first-child { text-align: left; color: #56524a; }
+  thead th { background: #f4f1ea; font-weight: 500; color: #56524a; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; }
+  .summary td:last-child { font-family: 'Manrope', sans-serif; font-weight: 500; font-size: 14px; font-variant-numeric: tabular-nums; }
+  .summary tr.total td { border-top: 1px solid #d9d4c8; padding-top: 10px; font-weight: 500; }
+  .summary tr.highlight td:last-child { color: #2d4a3e; font-weight: 600; }
+  td { font-variant-numeric: tabular-nums; }
+  .kpis { display: flex; gap: 10px; margin: 1rem 0 1.5rem; }
+  .kpi { flex: 1; background: #f4f1ea; padding: 14px 16px; border-radius: 4px; }
+  .kpi-label { font-size: 10px; color: #8a8579; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 6px; font-weight: 500; }
+  .kpi-value { font-family: 'Manrope', sans-serif; font-size: 22px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  .meta { font-size: 11px; color: #8a8579; font-style: italic; font-family: 'Instrument Serif', serif; margin-top: 2rem; padding-top: 1rem; border-top: 1px solid #d9d4c8; }
+  .chart-block { margin: 1rem 0 1.5rem; padding: 1rem; background: #faf8f3; border-radius: 4px; }
+  .chart-legend-pdf { display: flex; gap: 1.25rem; margin-top: 12px; font-size: 11px; color: #56524a; flex-wrap: wrap; justify-content: center; }
+  .chart-legend-pdf i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
+  @media print { body { margin: 1rem; } @page { margin: 1.5cm; } .print-btn { display: none; } .chart-block { page-break-inside: avoid; } }
+  .print-btn { position: fixed; top: 20px; right: 20px; padding: 11px 20px; background: #1c1b18; color: #f4f1ea; border: none; border-radius: 4px; cursor: pointer; font-size: 13px; font-family: 'Inter Tight', sans-serif; font-weight: 500; }
+</style></head><body>
+<button class="print-btn" onclick="window.print()">Imprimer / PDF</button>
+<h1>Synthèse crédit <em>immobilier</em></h1>
+<p class="date">Édité le ${today}</p>
+
+<div class="kpis">
+  <div class="kpi"><div class="kpi-label">Mensualité totale</div><div class="kpi-value">${fmt(d.mensTotale)}</div></div>
+  <div class="kpi"><div class="kpi-label">Capital emprunté</div><div class="kpi-value">${fmt(d.capital)}</div></div>
+  <div class="kpi"><div class="kpi-label">Coût total crédit</div><div class="kpi-value">${fmt(d.coutTotal)}</div></div>
+</div>
+
+<h2>Paramètres du prêt</h2>
+<table class="summary">
+  <tr><td>Durée</td><td>${d.duree} ans</td></tr>
+  <tr><td>Taux nominal (hors assurance)</td><td>${d.taux.toLocaleString('fr-FR', {minimumFractionDigits: 2})} %</td></tr>
+  <tr><td>Taux assurance emprunteur</td><td>${d.tauxAssurance.toLocaleString('fr-FR', {minimumFractionDigits: 2})} %</td></tr>
+  <tr><td>Frais de notaire</td><td>${(d.fraisNotaire/d.prix*100).toFixed(1)} %</td></tr>
+  <tr><td>Frais d'agence</td><td>${d.agenceMode === 'inclus' ? 'inclus dans le prix' : (d.fraisAgence/d.prix*100).toFixed(1) + ' %'}</td></tr>
+  ${d.mode === 'capacite' ? `<tr><td>Revenus nets mensuels (foyer)</td><td>${fmt(d.revenus)}</td></tr><tr><td>Taux d'endettement appliqué</td><td>${d.endettement} %</td></tr>` : ''}
+</table>
+
+<h2>Détail de l'opération</h2>
+<table class="summary">
+  <tr><td>Prix du bien${d.agenceMode === 'inclus' ? ' (agence incluse)' : ''}</td><td>${fmt(d.prix)}</td></tr>
+  <tr><td>Frais de notaire</td><td>${fmt(d.fraisNotaire)}</td></tr>
+  <tr><td>Frais d'agence</td><td>${d.agenceMode === 'inclus' ? 'inclus' : fmt(d.fraisAgence)}</td></tr>
+  <tr><td>Frais de dossier</td><td>${d.dossierState === 'offerts' ? 'offerts' : fmt(d.fraisDossier)}</td></tr>
+  <tr><td>Frais de garantie</td><td>${fmt(d.fraisGarantie)}</td></tr>
+  <tr class="total"><td>Budget total</td><td>${fmt(d.totalBudget)}</td></tr>
+  <tr><td>– Apport personnel</td><td>${fmt(d.apport)}</td></tr>
+  <tr class="total highlight"><td>= Capital emprunté</td><td>${fmt(d.capital)}</td></tr>
+</table>
+
+<h2>Mensualité</h2>
+<table class="summary">
+  <tr><td>Mensualité du crédit</td><td>${fmt(d.mensCredit)}</td></tr>
+  <tr><td>Mensualité d'assurance</td><td>${fmt(d.mensAssurance)}</td></tr>
+  <tr class="total highlight"><td>Mensualité totale</td><td>${fmt(d.mensTotale)}</td></tr>
+</table>
+
+${chartSection}
+
+<h2>Tableau d'amortissement annuel</h2>
+<table>
+  <thead><tr><th>Année</th><th>Mensualité</th><th>Capital remb.</th><th>Intérêts</th><th>Assurance</th><th>Capital restant dû</th></tr></thead>
+  <tbody>${d.amort.map(r => `<tr><td>Année ${r.annee}</td><td>${fmt(r.mensualite)}</td><td>${fmt(r.capitalRembourse)}</td><td>${fmt(r.interets)}</td><td>${fmt(r.assurance)}</td><td>${fmt(r.crd)}</td></tr>`).join('')}</tbody>
+</table>
+
+<p class="meta">Document généré à titre indicatif. L'assurance est calculée sur le capital initial (méthode courante). Les valeurs réelles dépendront de l'offre de prêt.</p>
+
+<script>setTimeout(() => window.print(), 500);<\/script>
+</body></html>`;
+
+    const blob = new Blob([html], { type: 'text/html' });
+    const url = URL.createObjectURL(blob);
+    const w = window.open(url, '_blank');
+    if (!w) alert('Merci d\'autoriser les pop-ups pour télécharger la synthèse.');
+  });
+
+  // Export Excel (XLSX) avec 2 feuilles
+  $('btn-download-xlsx').addEventListener('click', () => {
+    if (!lastCompute) return;
+    const d = lastCompute;
+    const wb = XLSX.utils.book_new();
+
+    // === Feuille 1 : Amortissement ===
+    const sheet1Data = [
+      ['Synthèse du crédit immobilier'],
+      [],
+      ['Paramètres', '', 'Détail de l\'opération', ''],
+      ['Durée', d.duree + ' ans', 'Prix du bien', Math.round(d.prix)],
+      ['Taux nominal', d.taux + ' %', 'Frais de notaire', Math.round(d.fraisNotaire)],
+      ['Taux assurance', d.tauxAssurance + ' %', 'Frais d\'agence', d.agenceMode === 'inclus' ? 'inclus' : Math.round(d.fraisAgence)],
+      ['', '', 'Frais de dossier', d.dossierState === 'offerts' ? 'offerts' : Math.round(d.fraisDossier)],
+      ['', '', 'Frais de garantie', Math.round(d.fraisGarantie)],
+      ['', '', 'Budget total', Math.round(d.totalBudget)],
+      ['Mensualité crédit', Math.round(d.mensCredit), 'Apport', Math.round(d.apport)],
+      ['Mensualité assurance', Math.round(d.mensAssurance), 'Capital emprunté', Math.round(d.capital)],
+      ['Mensualité totale', Math.round(d.mensTotale), 'Coût total crédit', Math.round(d.coutTotal)],
+      [],
+      ['Tableau d\'amortissement annuel'],
+      ['Année', 'Mensualité', 'Capital remboursé', 'Intérêts', 'Assurance', 'Capital restant dû']
+    ];
+    d.amort.forEach(r => {
+      sheet1Data.push([
+        r.annee,
+        Math.round(r.mensualite),
+        Math.round(r.capitalRembourse),
+        Math.round(r.interets),
+        Math.round(r.assurance),
+        Math.round(r.crd)
+      ]);
+    });
+
+    const ws1 = XLSX.utils.aoa_to_sheet(sheet1Data);
+    ws1['!cols'] = [
+      { wch: 22 }, { wch: 16 }, { wch: 18 }, { wch: 14 }, { wch: 14 }, { wch: 20 }
+    ];
+    XLSX.utils.book_append_sheet(wb, ws1, 'Amortissement');
+
+    // === Feuille 2 : Graphique (en cellules colorées) ===
+    // On crée un graphique en barres horizontales empilées via la coloration de cellules
+    const maxAnnual = Math.max(...d.amort.map(r => r.capitalRembourse + r.interets + r.assurance));
+    const maxCrd = d.capital;
+    const SCALE_BAR = 40; // nombre de cellules max pour la barre
+
+    const sheet2Data = [
+      ['Évolution du remboursement'],
+      ['Capital remboursé (■ vert) · Intérêts (■ or) · Assurance (■ beige) · Capital restant dû (■ rouille)'],
+      [],
+      ['Année', 'Capital remb.', 'Intérêts', 'Assurance', 'Visualisation des versements annuels →']
+    ];
+    // Ligne de référence avec en-têtes des cellules de la barre
+    const headerRow = ['', '', '', ''];
+    for (let i = 0; i < SCALE_BAR; i++) headerRow.push('');
+    sheet2Data.push(headerRow);
+
+    d.amort.forEach(r => {
+      const total = r.capitalRembourse + r.interets + r.assurance;
+      const cellsCap = Math.round((r.capitalRembourse / maxAnnual) * SCALE_BAR);
+      const cellsInt = Math.round((r.interets / maxAnnual) * SCALE_BAR);
+      const cellsAss = Math.round((r.assurance / maxAnnual) * SCALE_BAR);
+
+      const row = [
+        'An ' + r.annee,
+        Math.round(r.capitalRembourse),
+        Math.round(r.interets),
+        Math.round(r.assurance)
+      ];
+      // Cellules colorées : on met un caractère plein
+      for (let i = 0; i < cellsCap; i++) row.push('█');
+      for (let i = 0; i < cellsInt; i++) row.push('█');
+      for (let i = 0; i < cellsAss; i++) row.push('█');
+      while (row.length < 4 + SCALE_BAR) row.push('');
+      sheet2Data.push(row);
+    });
+
+    // Section CRD (capital restant dû en courbe simulée)
+    sheet2Data.push([]);
+    sheet2Data.push(['Capital restant dû année par année']);
+    sheet2Data.push(['Année', 'CRD', 'Visualisation (■ rouille) →']);
+    d.amort.forEach(r => {
+      const cells = Math.round((r.crd / maxCrd) * SCALE_BAR);
+      const row = ['An ' + r.annee, Math.round(r.crd), ''];
+      for (let i = 0; i < cells; i++) row.push('█');
+      sheet2Data.push(row);
+    });
+
+    const ws2 = XLSX.utils.aoa_to_sheet(sheet2Data);
+
+    // Largeurs : 4 colonnes de données + barre étroite
+    const cols2 = [{ wch: 8 }, { wch: 13 }, { wch: 11 }, { wch: 11 }];
+    for (let i = 0; i < SCALE_BAR; i++) cols2.push({ wch: 2.2 });
+    ws2['!cols'] = cols2;
+
+    // Coloration des cellules de barres
+    // Feuille 1 du graphique : versements annuels empilés
+    const COLOR_CAP = '2D4A3E';    // vert
+    const COLOR_INT = 'A87F3A';    // or
+    const COLOR_ASS = 'B8A888';    // beige
+    const COLOR_CRD = '8B3A1F';    // rouille
+
+    // Style des cellules : on parcourt et applique la couleur de fond et de texte
+    function paintCell(ws, row, col, color) {
+      const addr = XLSX.utils.encode_cell({ r: row, c: col });
+      if (!ws[addr]) ws[addr] = { t: 's', v: '█' };
+      ws[addr].s = {
+        fill: { fgColor: { rgb: color }, patternType: 'solid' },
+        font: { color: { rgb: color }, sz: 10 }
+      };
+    }
+
+    // Section 1 : versements annuels (lignes 5 à 5 + duree - 1, en index 0-based)
+    // Données démarrent à la ligne d'index 5 (après les en-têtes lignes 0-4)
+    const ROW_START_1 = 5;
+    d.amort.forEach((r, idx) => {
+      const rowIdx = ROW_START_1 + idx;
+      const total = r.capitalRembourse + r.interets + r.assurance;
+      const cellsCap = Math.round((r.capitalRembourse / maxAnnual) * SCALE_BAR);
+      const cellsInt = Math.round((r.interets / maxAnnual) * SCALE_BAR);
+      const cellsAss = Math.round((r.assurance / maxAnnual) * SCALE_BAR);
+      let col = 4;
+      for (let i = 0; i < cellsCap; i++) paintCell(ws2, rowIdx, col++, COLOR_CAP);
+      for (let i = 0; i < cellsInt; i++) paintCell(ws2, rowIdx, col++, COLOR_INT);
+      for (let i = 0; i < cellsAss; i++) paintCell(ws2, rowIdx, col++, COLOR_ASS);
+    });
+
+    // Section 2 : CRD (commence après "ligne vide + titre + en-tête" soit +3 lignes)
+    const ROW_START_2 = ROW_START_1 + d.amort.length + 3;
+    d.amort.forEach((r, idx) => {
+      const rowIdx = ROW_START_2 + idx;
+      const cells = Math.round((r.crd / maxCrd) * SCALE_BAR);
+      let col = 3;
+      for (let i = 0; i < cells; i++) paintCell(ws2, rowIdx, col++, COLOR_CRD);
+    });
+
+    XLSX.utils.book_append_sheet(wb, ws2, 'Graphique');
+
+    XLSX.writeFile(wb, 'simulation-credit-immobilier.xlsx');
+  });
+
+  compute();
+})();
+</script>
+
+</body>
+</html>
